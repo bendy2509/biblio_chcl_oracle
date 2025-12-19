@@ -1,15 +1,15 @@
--- ============================================
--- Script complet pour la base de donnees Oracle
--- Bibliotheque du Campus Henry Christophe de Limonade
--- Connexion: system/password
--- Tous les mots de passe utilisateur: "bsbs"
--- ============================================
+-- ============================================================
+-- BASE DE DONNEES ORACLE : BIBLIOTHEQUE UNIVERSITAIRE
+-- Campus Henry Christophe de Limonade
+-- Auteur : Bendy SERVILUS
+-- Tous les mots de passe utilisateurs : bsbs
+-- Execution initiale : SYSTEM
+-- ============================================================
 
--- ============================================
+-- ============================================================
 -- CREATION DES TABLESPACES
--- ============================================
+-- ============================================================
 
--- Tablespace pour les donnees
 CREATE TABLESPACE TS_BIBLIO_DATA
     DATAFILE 'ts_biblio_data.dbf'
     SIZE 100M
@@ -17,7 +17,6 @@ CREATE TABLESPACE TS_BIBLIO_DATA
     EXTENT MANAGEMENT LOCAL
     SEGMENT SPACE MANAGEMENT AUTO;
 
--- Tablespace pour les index
 CREATE TABLESPACE TS_BIBLIO_INDEX
     DATAFILE 'ts_biblio_index.dbf'
     SIZE 50M
@@ -25,18 +24,16 @@ CREATE TABLESPACE TS_BIBLIO_INDEX
     EXTENT MANAGEMENT LOCAL
     SEGMENT SPACE MANAGEMENT AUTO;
 
--- Tablespace temporaire
 CREATE TEMPORARY TABLESPACE TS_BIBLIO_TEMP
     TEMPFILE 'ts_biblio_temp.dbf'
     SIZE 50M
     AUTOEXTEND ON NEXT 25M MAXSIZE 200M
     EXTENT MANAGEMENT LOCAL;
 
--- ============================================
--- 2. CREATION DES PROFILS
--- ============================================
+-- ============================================================
+-- CREATION DES PROFILS
+-- ============================================================
 
--- Profil pour les étudiants avec limitations
 CREATE PROFILE PROFIL_ETUDIANT LIMIT
     SESSIONS_PER_USER 1
     IDLE_TIME 30
@@ -46,7 +43,6 @@ CREATE PROFILE PROFIL_ETUDIANT LIMIT
     FAILED_LOGIN_ATTEMPTS 3
     PASSWORD_LOCK_TIME 1;
 
--- Profil pour l'administration sans restrictions majeures
 CREATE PROFILE PROFIL_ADMIN LIMIT
     SESSIONS_PER_USER UNLIMITED
     IDLE_TIME UNLIMITED
@@ -56,11 +52,10 @@ CREATE PROFILE PROFIL_ADMIN LIMIT
     FAILED_LOGIN_ATTEMPTS UNLIMITED
     PASSWORD_LOCK_TIME UNLIMITED;
 
--- ============================================
--- 3. CREATION DES UTILISATEURS
--- ============================================
+-- ============================================================
+-- CREATION DES UTILISATEURS
+-- ============================================================
 
--- Administrateur de la base
 CREATE USER ADMIN_BIBLIO IDENTIFIED BY bsbs
     DEFAULT TABLESPACE TS_BIBLIO_DATA
     TEMPORARY TABLESPACE TS_BIBLIO_TEMP
@@ -68,7 +63,6 @@ CREATE USER ADMIN_BIBLIO IDENTIFIED BY bsbs
     QUOTA UNLIMITED ON TS_BIBLIO_INDEX
     PROFILE PROFIL_ADMIN;
 
--- Gestionnaire de la bibliothèque
 CREATE USER GEST_LIBRAIRE IDENTIFIED BY bsbs
     DEFAULT TABLESPACE TS_BIBLIO_DATA
     TEMPORARY TABLESPACE TS_BIBLIO_TEMP
@@ -76,7 +70,6 @@ CREATE USER GEST_LIBRAIRE IDENTIFIED BY bsbs
     QUOTA 100M ON TS_BIBLIO_INDEX
     PROFILE PROFIL_ADMIN;
 
--- Etudiants (avec quota limité)
 CREATE USER ETUDIANT_01 IDENTIFIED BY bsbs
     DEFAULT TABLESPACE TS_BIBLIO_DATA
     TEMPORARY TABLESPACE TS_BIBLIO_TEMP
@@ -89,64 +82,43 @@ CREATE USER ETUDIANT_02 IDENTIFIED BY bsbs
     QUOTA 50M ON TS_BIBLIO_DATA
     PROFILE PROFIL_ETUDIANT;
 
--- ============================================
--- 4. ATTRIBUTION DES PRIVILEGES
--- ============================================
+-- ============================================================
+-- ATTRIBUTION DES PRIVILEGES
+-- ============================================================
 
--- Privileges pour ADMIN_BIBLIO (tous les droits)
 GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW,
-    CREATE SEQUENCE, CREATE PROCEDURE, CREATE TRIGGER,
-    CREATE ANY INDEX, ALTER ANY TABLE, DROP ANY TABLE,
-    INSERT ANY TABLE, UPDATE ANY TABLE, DELETE ANY TABLE,
-    SELECT ANY TABLE TO ADMIN_BIBLIO WITH ADMIN OPTION;
+    CREATE SEQUENCE, CREATE PROCEDURE, CREATE TRIGGER
+    TO ADMIN_BIBLIO;
 
--- Rôle pour le gestionnaire
 CREATE ROLE ROLE_GESTIONNAIRE;
-GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW,
-    CREATE SEQUENCE, INSERT ANY TABLE, UPDATE ANY TABLE,
-    DELETE ANY TABLE, SELECT ANY TABLE TO ROLE_GESTIONNAIRE;
+GRANT CREATE SESSION TO ROLE_GESTIONNAIRE;
 
--- Attribution du rôle au gestionnaire
 GRANT ROLE_GESTIONNAIRE TO GEST_LIBRAIRE;
 
--- Rôle pour les étudiants
 CREATE ROLE ROLE_ETUDIANT;
 GRANT CREATE SESSION TO ROLE_ETUDIANT;
 
--- Attribution du rôle aux étudiants
 GRANT ROLE_ETUDIANT TO ETUDIANT_01;
 GRANT ROLE_ETUDIANT TO ETUDIANT_02;
 
--- ============================================
--- 5. CREATION DES OBJETS DE BASE DE DONNEES
--- ============================================
+-- ============================================================
+-- CONNEXION ADMIN_BIBLIO
+-- Dans DataGrip je fais les manipulations en tant qu'utilisateur ADMIN_BIBLIO
+-- ============================================================
+-- Dans sqlplus ou sqlcl, utilisez la commande suivante :
+-- CONN ADMIN_BIBLIO/bsbs
 
--- Connexion en tant qu'ADMIN_BIBLIO pour créer les tables
--- Dans sqlPlus on peut se conecter avec la commande:
--- CONN ADMIN_BIBLIO/bsbs;
+-- ============================================================
+-- SEQUENCES
+-- ============================================================
 
--- Sequence pour les livres
-CREATE SEQUENCE SEQ_LIVRE
-    START WITH 1
-    INCREMENT BY 1
-    NOCACHE
-    NOCYCLE;
+CREATE SEQUENCE SEQ_LIVRE START WITH 1 INCREMENT BY 1 NOCACHE NOCYCLE;
+CREATE SEQUENCE SEQ_ETUDIANT START WITH 1000 INCREMENT BY 1 NOCACHE NOCYCLE;
+CREATE SEQUENCE SEQ_EMPRUNT START WITH 1 INCREMENT BY 1 NOCACHE NOCYCLE;
 
--- Sequence pour les étudiants
-CREATE SEQUENCE SEQ_ETUDIANT
-    START WITH 1000
-    INCREMENT BY 1
-    NOCACHE
-    NOCYCLE;
-
--- Sequence pour les emprunts
-CREATE SEQUENCE SEQ_EMPRUNT
-    START WITH 1
-    INCREMENT BY 1
-    NOCACHE
-    NOCYCLE;
-
--- Table LIVRES
+-- ============================================================
+-- TABLES
+-- ============================================================
 CREATE TABLE LIVRES
 (
     id_livre                   NUMBER PRIMARY KEY,
@@ -156,14 +128,13 @@ CREATE TABLE LIVRES
     nb_exemplaires             NUMBER       DEFAULT 1,
     nb_exemplaires_disponibles NUMBER       DEFAULT 1,
     date_acquisition           DATE         DEFAULT SYSDATE,
-    statut                     VARCHAR2(20) DEFAULT 'DISPONIBLE' CHECK (statut IN ('DISPONIBLE', 'EMPRUNTE', 'EN_REPARATION', 'PERDU'))
+    statut                     VARCHAR2(20) DEFAULT 'DISPONIBLE'
+        CHECK (statut IN ('DISPONIBLE', 'EMPRUNTE', 'EN_REPARATION', 'PERDU'))
 ) TABLESPACE TS_BIBLIO_DATA;
 
--- Index sur la table LIVRES
-CREATE INDEX idx_livres_titre ON LIVRES (titre) TABLESPACE TS_BIBLIO_INDEX;
-CREATE INDEX idx_livres_auteur ON LIVRES (auteur) TABLESPACE TS_BIBLIO_INDEX;
+CREATE INDEX IDX_LIVRES_TITRE ON LIVRES (titre) TABLESPACE TS_BIBLIO_INDEX;
+CREATE INDEX IDX_LIVRES_AUTEUR ON LIVRES (auteur) TABLESPACE TS_BIBLIO_INDEX;
 
--- Table ETUDIANTS
 CREATE TABLE ETUDIANTS
 (
     id_etudiant      NUMBER PRIMARY KEY,
@@ -173,14 +144,10 @@ CREATE TABLE ETUDIANTS
     email            VARCHAR2(100) UNIQUE NOT NULL,
     telephone        VARCHAR2(20),
     date_inscription DATE         DEFAULT SYSDATE,
-    statut           VARCHAR2(20) DEFAULT 'ACTIF' CHECK (statut IN ('ACTIF', 'INACTIF', 'SUSPENDU'))
+    statut           VARCHAR2(20) DEFAULT 'ACTIF'
+        CHECK (statut IN ('ACTIF', 'INACTIF', 'SUSPENDU'))
 ) TABLESPACE TS_BIBLIO_DATA;
 
--- Index sur la table ETUDIANTS
-CREATE INDEX idx_etudiants_nom ON ETUDIANTS (nom) TABLESPACE TS_BIBLIO_INDEX;
-
-
--- Table EMPRUNTS
 CREATE TABLE EMPRUNTS
 (
     id_emprunt            NUMBER PRIMARY KEY,
@@ -189,213 +156,186 @@ CREATE TABLE EMPRUNTS
     date_emprunt          DATE         DEFAULT SYSDATE NOT NULL,
     date_retour_prevue    DATE                         NOT NULL,
     date_retour_effective DATE,
-    statut                VARCHAR2(20) DEFAULT 'EN_COURS' CHECK (statut IN ('EN_COURS', 'RETOURNE', 'EN_RETARD', 'PERDU')),
+    statut                VARCHAR2(20) DEFAULT 'EN_COURS'
+        CHECK (statut IN ('EN_COURS', 'RETOURNE', 'EN_RETARD', 'PERDU')),
     amende                NUMBER       DEFAULT 0,
-
-    CONSTRAINT fk_emprunt_etudiant FOREIGN KEY (id_etudiant)
-        REFERENCES ETUDIANTS (id_etudiant) ON DELETE CASCADE,
-    CONSTRAINT fk_emprunt_livre FOREIGN KEY (id_livre)
-        REFERENCES LIVRES (id_livre) ON DELETE CASCADE
+    CONSTRAINT fk_emp_etudiant FOREIGN KEY (id_etudiant)
+        REFERENCES ETUDIANTS (id_etudiant),
+    CONSTRAINT fk_emp_livre FOREIGN KEY (id_livre)
+        REFERENCES LIVRES (id_livre)
 ) TABLESPACE TS_BIBLIO_DATA;
 
--- Index sur la table EMPRUNTS
-CREATE INDEX idx_emprunts_etudiant ON EMPRUNTS (id_etudiant) TABLESPACE TS_BIBLIO_INDEX;
-CREATE INDEX idx_emprunts_livre ON EMPRUNTS (id_livre) TABLESPACE TS_BIBLIO_INDEX;
-CREATE INDEX idx_emprunts_dates ON EMPRUNTS (date_emprunt, date_retour_prevue) TABLESPACE TS_BIBLIO_INDEX;
+-- ============================================================
+-- VUES
+-- ============================================================
 
--- ============================================
--- 6. CREATION DES VUES
--- ============================================
-
--- Vue des livres disponibles
 CREATE OR REPLACE VIEW V_LIVRES_DISPONIBLES AS
-SELECT id_livre,
-       titre,
-       auteur,
-       isbn,
-       nb_exemplaires_disponibles,
-       date_acquisition
+SELECT id_livre, titre, auteur, isbn, nb_exemplaires_disponibles
 FROM LIVRES
 WHERE nb_exemplaires_disponibles > 0
-  AND statut = 'DISPONIBLE'
-ORDER BY titre;
+  AND statut = 'DISPONIBLE';
 
--- Vue historique des emprunts par étudiant
 CREATE OR REPLACE VIEW V_HISTORIQUE_EMPRUNTS_ETUDIANT AS
-SELECT etu.id_etudiant,
-       etu.nom || ' ' || etu.prenom AS etudiant,
+SELECT e.id_etudiant,
+       e.nom || ' ' || e.prenom AS etudiant,
        l.titre,
-       l.auteur,
        emp.date_emprunt,
        emp.date_retour_prevue,
        emp.date_retour_effective,
-       emp.statut                   as statut_emprunt,
-       CASE
-           WHEN emp.date_retour_effective IS NULL AND emp.date_retour_prevue < SYSDATE
-               THEN SYSDATE - emp.date_retour_prevue
-           ELSE 0
-           END                      AS jours_retard
+       emp.statut,
+       emp.amende
 FROM EMPRUNTS emp
-         JOIN ETUDIANTS etu ON emp.id_etudiant = etu.id_etudiant
-         JOIN LIVRES l ON emp.id_livre = l.id_livre
-ORDER BY emp.date_emprunt DESC;
+         JOIN ETUDIANTS e ON emp.id_etudiant = e.id_etudiant
+         JOIN LIVRES l ON emp.id_livre = l.id_livre;
 
--- ============================================
--- 7. PROCEDURES ET TRIGGERS
--- ============================================
+-- ============================================================
+-- TRIGGERS
+-- ============================================================
 
--- Trigger pour mettre à jour le nombre d'exemplaires disponibles
 CREATE OR REPLACE TRIGGER TRG_UPDATE_EXEMPLAIRES
     AFTER INSERT OR UPDATE OR DELETE
     ON EMPRUNTS
     FOR EACH ROW
 BEGIN
     IF INSERTING THEN
-        -- Diminue le nombre d'exemplaires disponibles
         UPDATE LIVRES
-        SET nb_exemplaires_disponibles = nb_exemplaires_disponibles - 1
+        SET nb_exemplaires_disponibles = nb_exemplaires_disponibles - 1,
+            statut                     = CASE
+                                             WHEN nb_exemplaires_disponibles - 1 = 0
+                                                 THEN 'EMPRUNTE'
+                                             ELSE statut
+                END
         WHERE id_livre = :NEW.id_livre;
 
-        -- Marque le livre comme emprunte si plus d'exemplaires disponibles
-        UPDATE LIVRES
-        SET statut = 'EMPRUNTE'
-        WHERE id_livre = :NEW.id_livre
-          AND nb_exemplaires_disponibles = 0;
-
     ELSIF UPDATING THEN
-        IF :NEW.date_retour_effective IS NOT NULL AND :OLD.date_retour_effective IS NULL THEN
-            -- Augmente le nombre d'exemplaires disponibles lors du retour
+        IF :NEW.date_retour_effective IS NOT NULL
+            AND :OLD.date_retour_effective IS NULL THEN
             UPDATE LIVRES
-            SET nb_exemplaires_disponibles = nb_exemplaires_disponibles + 1
-            WHERE id_livre = :NEW.id_livre;
-
-            -- Met a jour le statut du livre
-            UPDATE LIVRES
-            SET statut = 'DISPONIBLE'
+            SET nb_exemplaires_disponibles = nb_exemplaires_disponibles + 1,
+                statut                     = 'DISPONIBLE'
             WHERE id_livre = :NEW.id_livre;
         END IF;
-
-    ELSIF DELETING THEN
-        -- Restaure le nombre d'exemplaires disponibles
-        UPDATE LIVRES
-        SET nb_exemplaires_disponibles = nb_exemplaires_disponibles + 1
-        WHERE id_livre = :OLD.id_livre;
     END IF;
 END;
 /
 
--- Trigger pour calculer l'amende en cas de retard
 CREATE OR REPLACE TRIGGER TRG_CALCUL_AMENDE
     BEFORE UPDATE
     ON EMPRUNTS
     FOR EACH ROW
+DECLARE
+    jours_retard NUMBER;
 BEGIN
-    IF :NEW.date_retour_effective IS NOT NULL AND :OLD.date_retour_effective IS NULL THEN
-        -- Calcul du nombre de jours de retard
-        DECLARE
-            jours_retard    NUMBER;
-            amende_calculee NUMBER := 0;
-        BEGIN
-            jours_retard := :NEW.date_retour_effective - :OLD.date_retour_prevue;
-
-            IF jours_retard > 0 THEN
-                -- 10 gourdes par jour de retard
-                amende_calculee := jours_retard * 10;
-                :NEW.amende := amende_calculee;
-                :NEW.statut := 'EN_RETARD';
-            ELSE
-                :NEW.statut := 'RETOURNE';
-            END IF;
-        END;
+    IF :NEW.date_retour_effective IS NOT NULL
+        AND :OLD.date_retour_effective IS NULL THEN
+        jours_retard := :NEW.date_retour_effective - :OLD.date_retour_prevue;
+        IF jours_retard > 0 THEN
+            :NEW.amende := jours_retard * 10;
+            :NEW.statut := 'EN_RETARD';
+        ELSE
+            :NEW.statut := 'RETOURNE';
+        END IF;
     END IF;
 END;
 /
 
--- ============================================
--- 8. INSERTION DE DONNEES DE TEST
--- ============================================
+-- ============================================================
+-- DONNEES DE TEST
+-- ============================================================
 
--- Insertion de livres
-INSERT INTO LIVRES (id_livre, titre, auteur, isbn, nb_exemplaires, nb_exemplaires_disponibles)
-VALUES (SEQ_LIVRE.NEXTVAL, 'Introduction a Oracle Database', 'Jean Dupont', '978-1234567890', 5, 5);
-INSERT INTO LIVRES (id_livre, titre, auteur, isbn, nb_exemplaires, nb_exemplaires_disponibles)
-VALUES (SEQ_LIVRE.NEXTVAL, 'SQL pour les nuls', 'Marie Laurent', '978-0987654321', 3, 3);
-INSERT INTO LIVRES (id_livre, titre, auteur, isbn, nb_exemplaires, nb_exemplaires_disponibles)
-VALUES (SEQ_LIVRE.NEXTVAL, 'Administration des bases de donnees', 'Pierre Martin', '978-1122334455', 2, 2);
+INSERT INTO LIVRES
+VALUES (SEQ_LIVRE.NEXTVAL, 'Oracle Database', 'Jean Dupont', '9780001', 5, 5, SYSDATE, 'DISPONIBLE');
+INSERT INTO LIVRES
+VALUES (SEQ_LIVRE.NEXTVAL, 'SQL Avance', 'Marie Laurent', '9780002', 3, 3, SYSDATE, 'DISPONIBLE');
 
--- Insertion d'etudiants
-INSERT INTO ETUDIANTS (id_etudiant, matricule, nom, prenom, email)
-VALUES (SEQ_ETUDIANT.NEXTVAL, 'ETU2025001', 'SERVILUS', 'Bendy', 'bendy.servilus@student.edu.ht');
-INSERT INTO ETUDIANTS (id_etudiant, matricule, nom, prenom, email)
-VALUES (SEQ_ETUDIANT.NEXTVAL, 'ETU2025002', 'JEAN', 'Albikendy', 'jean.albikendy@student.edu.ht');
-INSERT INTO ETUDIANTS (id_etudiant, matricule, nom, prenom, email)
-VALUES (SEQ_ETUDIANT.NEXTVAL, 'ETU2025003', 'MORISSET', 'Nherlyse', 'nherlyse.morisset@student.edu.ht');
+INSERT INTO ETUDIANTS
+VALUES (SEQ_ETUDIANT.NEXTVAL, 'ETU2025001', 'SERVILUS', 'Bendy', 'bendy@student.edu.ht', NULL, SYSDATE, 'ACTIF');
+INSERT INTO ETUDIANTS
+VALUES (SEQ_ETUDIANT.NEXTVAL, 'ETU2025002', 'JEAN', 'Albikendy', 'albikendy@student.edu.ht', NULL, SYSDATE, 'ACTIF');
 
--- Insertion d'emprunts
-INSERT INTO EMPRUNTS (id_emprunt, id_etudiant, id_livre, date_retour_prevue)
-VALUES (SEQ_EMPRUNT.NEXTVAL, 1000, 1, SYSDATE + 14);
-INSERT INTO EMPRUNTS (id_emprunt, id_etudiant, id_livre, date_retour_prevue)
-VALUES (SEQ_EMPRUNT.NEXTVAL, 1002, 2, SYSDATE + 7);
-INSERT INTO EMPRUNTS (id_emprunt, id_etudiant, id_livre, date_retour_prevue)
-VALUES (SEQ_EMPRUNT.NEXTVAL, 1002, 3, SYSDATE + 21);
+INSERT INTO EMPRUNTS
+VALUES (SEQ_EMPRUNT.NEXTVAL, 1000, 1, SYSDATE, SYSDATE + 14, NULL, 'EN_COURS', 0);
 
 COMMIT;
 
--- ============================================
--- 9. ATTRIBUTION DES PRIVILEGES SUR LES OBJETS
--- ============================================
 
--- Privileges pour GEST_LIBRAIRE sur les tables
-GRANT SELECT, INSERT, UPDATE, DELETE ON LIVRES TO GEST_LIBRAIRE;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ETUDIANTS TO GEST_LIBRAIRE;
-GRANT SELECT, INSERT, UPDATE, DELETE ON EMPRUNTS TO GEST_LIBRAIRE;
+-- =============================================
+-- Les test sur sqlPlus
+-- =============================================
+-- CONNECT ADMIN_BIBLIO/bsbs
 
--- Privileges sur les sequences
-GRANT SELECT, ALTER ON SEQ_LIVRE TO GEST_LIBRAIRE;
-GRANT SELECT, ALTER ON SEQ_ETUDIANT TO GEST_LIBRAIRE;
-GRANT SELECT, ALTER ON SEQ_EMPRUNT TO GEST_LIBRAIRE;
+SELECT id_livre, titre, nb_exemplaires_disponibles, statut
+FROM LIVRES;
 
--- Privileges sur les vues
-GRANT SELECT ON V_LIVRES_DISPONIBLES TO GEST_LIBRAIRE;
-GRANT SELECT ON V_HISTORIQUE_EMPRUNTS_ETUDIANT TO GEST_LIBRAIRE;
+INSERT INTO EMPRUNTS(id_emprunt, id_etudiant, id_livre, date_emprunt, date_retour_prevue, date_retour_effective, statut, amende)
+VALUES (SEQ_EMPRUNT.NEXTVAL, 1000, 1, SYSDATE, SYSDATE + 14, NULL, 'EN_COURS', 0);
+SELECT id_livre, titre, nb_exemplaires_disponibles, statut
+FROM LIVRES;
 
--- Privileges pour ETUDIANT_01 (lecture seulement)
-GRANT SELECT ON V_LIVRES_DISPONIBLES TO ETUDIANT_01;
-GRANT SELECT ON V_HISTORIQUE_EMPRUNTS_ETUDIANT TO ETUDIANT_01;
 
--- Privileges pour ETUDIANT_02 (lecture seulement)
-GRANT SELECT ON V_LIVRES_DISPONIBLES TO ETUDIANT_02;
-GRANT SELECT ON V_HISTORIQUE_EMPRUNTS_ETUDIANT TO ETUDIANT_02;
+-- =====================================================
+-- SCRIPT DE TESTS – BASE DE DONNÉES BIBLIOTHÈQUE dans sql plus
+-- =====================================================
+/*
+PROMPT ================================
+PROMPT 1. TEST DE CONNEXION DES UTILISATEURS
+PROMPT ================================
 
--- ============================================
--- 12. AUDIT DES CONNEXIONS (OPTIONNEL)
--- ============================================
+PROMPT --- Connexion ADMIN_BIBLIO
+CONN ADMIN_BIBLIO/bsbs
 
--- Activation de l'audit pour les connexions
-AUDIT CREATE SESSION BY ACCESS;
+SHOW USER;
 
--- Vue pour consulter les logs d'audit
-CREATE OR REPLACE VIEW V_AUDIT_CONNEXIONS AS
-SELECT username, action_name, timestamp, priv_used, returncode
-FROM dba_audit_trail
-WHERE action_name = 'LOGON'
-   OR action_name = 'LOGOFF'
-ORDER BY timestamp DESC;
+PROMPT --- Connexion GEST_LIBRAIRE
+CONN GEST_LIBRAIRE/bsbs
 
--- ============================================
--- 14. SAUVEGARDE DES CONFIGURATIONS
--- ============================================
+SHOW USER;
 
--- Creation d'une vue de synthese
-CREATE OR REPLACE VIEW V_SYNTHESE_CONFIG AS
-SELECT 'TABLESPACES' as categorie, tablespace_name, file_name, bytes / 1024 / 1024 as size_mb
-FROM dba_data_files
-WHERE tablespace_name LIKE 'TS_BIBLIO%'
-UNION ALL
-SELECT 'UTILISATEURS' as categorie, username, profile, NULL
-FROM dba_users
-WHERE username IN ('ADMIN_BIBLIO', 'GEST_LIBRAIRE', 'ETUDIANT_01', 'ETUDIANT_02')
-UNION ALL
-SELECT 'TABLES' as categorie, table_name, tablespace_name, num_rows
-FROM user_tables
-WHERE tablespace_name = 'TS_BIBLIO_DATA';
+PROMPT --- Connexion ETUDIANT_01
+CONN ETUDIANT_01/bsbs
+
+SHOW USER;
+
+PROMPT ================================
+PROMPT 2. TESTS D’ACCÈS NON AUTORISÉS
+PROMPT ================================
+
+PROMPT --- ETUDIANT_01 tente d'inserer dans LIVRES (doit echouer)
+INSERT INTO LIVRES (id_livre, titre, auteur)
+VALUES (999, 'Livre interdit', 'Test');
+
+PROMPT --- ETUDIANT_01 tente de supprimer un étudiant (doit échouer)
+DELETE FROM ETUDIANTS WHERE id_etudiant = 1000;
+
+-- ANNULATION des erreurs
+ROLLBACK;
+
+PROMPT --- Connexion GEST_LIBRAIRE
+CONN GEST_LIBRAIRE/bsbs
+
+SHOW USER;
+
+PROMPT --- Création d'une table de test (doit réussir tant que quota OK)
+CREATE TABLE TEST_QUOTA (
+                            id NUMBER,
+                            description VARCHAR2(100)
+) TABLESPACE TS_BIBLIO_DATA;
+
+PROMPT --- Insertion de données
+INSERT INTO TEST_QUOTA VALUES (1, 'Test quota');
+COMMIT;
+
+PROMPT --- Suppression de la table de test
+DROP TABLE TEST_QUOTA;
+
+PROMPT --- Consultation de l’historique des emprunts (autorisé)
+SELECT * FROM V_HISTORIQUE_EMPRUNTS_ETUDIANT;
+
+PROMPT ================================
+PROMPT FIN DES TESTS
+PROMPT ================================
+*/
+
+-- ============================================================
+-- FIN DU SCRIPT
+-- ============================================================
